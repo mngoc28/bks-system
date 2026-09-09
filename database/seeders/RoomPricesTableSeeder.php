@@ -100,29 +100,33 @@ final class RoomPricesTableSeeder extends Seeder
             $adminPartnerIds = [1];
         }
 
-        $roomIds = DB::table('rooms')->pluck('id')->toArray();
         $packageIds = DB::table('price_packages')->pluck('id')->toArray();
 
-        if ($roomIds === [] || $packageIds === []) {
-            $this->command->warn('No rooms or price packages found. Please run RoomsTableSeeder and PricePackagesTableSeeder first.');
+        if ($packageIds === []) {
+            $this->command->warn('No price packages found. Please run PricePackagesTableSeeder first.');
 
             return;
         }
 
-        $roomPropertySlugs = DB::table('rooms')
+        $rooms = DB::table('rooms')
             ->join('properties', 'rooms.property_id', '=', 'properties.id')
             ->join('property_types', 'properties.property_type_id', '=', 'property_types.id')
-            ->select('rooms.id as room_id', 'property_types.slug as property_type_slug')
-            ->get()
-            ->keyBy('room_id');
+            ->select('rooms.id as room_id', 'rooms.area', 'property_types.slug as property_type_slug')
+            ->get();
 
+        if ($rooms->isEmpty()) {
+            $this->command->warn('No rooms found. Please run RoomsTableSeeder first.');
+
+            return;
+        }
+
+        $packageIdsInt = array_map('intval', $packageIds);
         $rows = [];
 
-        foreach ($roomIds as $roomId) {
-            $room = DB::table('rooms')->where('id', $roomId)->first();
-            $area = $room instanceof stdClass ? (float) $room->area : 25.0;
-
-            $propertySlug = (string) ($roomPropertySlugs->get($roomId)?->property_type_slug ?? '');
+        foreach ($rooms as $room) {
+            $roomId = (int) $room->room_id;
+            $area = (float) ($room->area ?? 25.0);
+            $propertySlug = (string) ($room->property_type_slug ?? '');
             $config = self::PRICING_BY_PROPERTY_SLUG[$propertySlug] ?? null;
 
             if ($config === null) {
@@ -136,10 +140,10 @@ final class RoomPricesTableSeeder extends Seeder
             $rows = array_merge(
                 $rows,
                 $this->buildPricesForRoom(
-                    (int) $roomId,
+                    $roomId,
                     $propertySlug,
                     $area,
-                    array_map('intval', $packageIds),
+                    $packageIdsInt,
                     $config,
                     $faker,
                     $adminPartnerIds,
@@ -147,7 +151,7 @@ final class RoomPricesTableSeeder extends Seeder
             );
         }
 
-        collect($rows)->chunk(100)->each(function ($chunk): void {
+        collect($rows)->chunk(250)->each(function ($chunk): void {
             DB::table('room_prices')->insert($chunk->toArray());
         });
     }

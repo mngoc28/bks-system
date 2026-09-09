@@ -9,7 +9,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Connection;
+use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\SQLiteConnection;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Database\Schema\Grammars\MySqlGrammar;
+use Illuminate\Support\Fluent;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -30,6 +34,20 @@ class AppServiceProvider extends ServiceProvider
                             : 'PRAGMA foreign_keys = ON';
                     }
                     return parent::statement($query, $bindings);
+                }
+            };
+        });
+
+        Connection::resolverFor('mysql', function ($connection, $database, $prefix, $config) {
+            return new class ($connection, $database, $prefix, $config) extends MySqlConnection {
+                protected function getDefaultSchemaGrammar()
+                {
+                    return $this->withTablePrefix(new class extends MySqlGrammar {
+                        protected function modifyAfter(Blueprint $blueprint, Fluent $column)
+                        {
+                            return '';
+                        }
+                    });
                 }
             };
         });

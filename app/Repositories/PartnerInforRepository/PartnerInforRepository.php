@@ -171,10 +171,7 @@ class PartnerInforRepository extends BaseRepository implements PartnerInforRepos
                 "THEN 1 ELSE 0 END DESC"
             )
             // 2. Ưu tiên điểm đánh giá cao nhất (5 sao) và lượt đánh giá
-            ->orderByRaw(
-                'COALESCE((SELECT AVG(rating) FROM reviews ' .
-                'WHERE reviews.partner_id = partner_info.user_id), 0) DESC'
-            )
+            ->orderByRaw('COALESCE(reviews_avg_rating, 0) DESC')
             ->orderByDesc('reviews_count')
             ->limit($limit)
             ->get()

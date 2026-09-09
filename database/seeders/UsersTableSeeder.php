@@ -83,7 +83,7 @@ final class UsersTableSeeder extends Seeder
 
         do {
             $email = $this->faker->randomElement($emailVariations);
-        } while (in_array($email, $this->usedEmails) || DB::table('users')->where('email', $email)->exists());
+        } while (in_array($email, $this->usedEmails, true));
 
         $this->usedEmails[] = $email;
         return $email;
@@ -97,6 +97,13 @@ final class UsersTableSeeder extends Seeder
         $prefix = $this->faker->randomElement($this->vietNamPrefixes);
         $suffix = $this->faker->numerify('#######');
         return $prefix . $suffix;
+    }
+
+    private ?string $cachedPasswordHash = null;
+
+    private function getPasswordHash(): string
+    {
+        return $this->cachedPasswordHash ??= Hash::make('123456a!');
     }
 
     /**
@@ -115,7 +122,7 @@ final class UsersTableSeeder extends Seeder
             'name'              => $name,
             'email'             => $email,
             'is_email_verified' => $isEmailVerified,
-            'password'          => Hash::make('123456a!'),
+            'password'          => $this->getPasswordHash(),
             'role'              => $role,
             'phone'             => $this->generatePhone(),
             'status'            => (string) $status,
